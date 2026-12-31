@@ -1,0 +1,16 @@
+{
+  "name": "Bundled example",
+  "label": "Bundled example",
+  "detail": "Offline sample over central Madrid. This is not a live city selection.",
+  "latitude": 40.4168,
+  "longitude": -3.7038,
+  "country": "",
+  "admin1": "",
+  "start": "2023-01-01",
+  "end": "2023-12-31",
+  "grid_n": 4,
+  "radius_km": 8.0,
+  "source": "sample",
+  "urban_source": "sample",
+  "elevation_source": "sample"
+}
