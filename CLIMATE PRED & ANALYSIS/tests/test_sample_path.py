@@ -17,7 +17,7 @@ from uhp.charts import (
 from uhp.grid import build_grid
 from uhp.hotspots import cell_summary
 from uhp.interventions import recommendations_for_hot_cells
-from uhp.mapping import polygon_records
+from uhp.mapping import heat_surface
 from uhp.model import ForecastError, run_temperature_forecast
 from uhp.sample import build_sample_bundle
 from uhp.urban_form import _count_points
@@ -57,10 +57,12 @@ def test_sample_path_covers_every_view():
     assert hot_cells
     assert all(len(item["recommendations"]) <= 3 for item in hot_cells)
 
-    records, coolest, hottest = polygon_records(bundle.grid, float(bundle.weather["temperature_mean"].iloc[-1]))
-    assert len(records) == 16
-    assert hottest >= coolest
-    assert records[0]["polygon"]
+    surface = heat_surface(bundle.grid, float(bundle.weather["temperature_mean"].iloc[-1]))
+    assert len(surface.points) == 16
+    assert surface.hottest >= surface.coolest
+    assert surface.image_uri.startswith("data:image/png;base64,")
+    assert surface.bounds[0] < surface.bounds[2]
+    assert surface.bounds[1] < surface.bounds[3]
 
 
 def test_bundle_roundtrip(tmp_path):

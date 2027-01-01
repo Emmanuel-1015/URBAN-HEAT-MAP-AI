@@ -25,7 +25,7 @@ from uhp.config import SAMPLE_LAT, SAMPLE_LON
 from uhp.geocode import search_places
 from uhp.hotspots import cell_summary
 from uhp.interventions import recommendations_for_hot_cells, summarize_recommendations
-from uhp.mapping import polygon_records, zoom_for_radius
+from uhp.mapping import heat_surface, zoom_for_radius
 from uhp.model import run_temperature_forecast
 from uhp.pipeline import load_city
 from uhp.sample import load_sample
@@ -298,8 +298,10 @@ def render_forecast(forecast_result, forecast_error) -> None:
 def render_map(bundle, forecast_result, forecast_error) -> None:
     meta = bundle.meta
     st.write(
-        "Cell temperature is the city temperature plus an urban-form offset. "
-        "The offset is an estimate, not a weather-station reading, and it is capped at ±4°C."
+        "The color field is an inverse-distance raster of the neighborhood estimates, "
+        "clipped to the grid box. Dark blue is cooler and dark red is hotter. "
+        "Each estimate is the city temperature plus an urban-form offset, capped at ±4°C, "
+        "not a weather-station reading."
     )
     st.caption(_urban_note(meta))
     if meta.get("elevation_source") == "unavailable":
@@ -315,22 +317,30 @@ def render_map(bundle, forecast_result, forecast_error) -> None:
         st.caption("This day uses the city forecast plus each cell's urban-form offset.")
     else:
         st.caption("This day uses the observed city temperature plus each cell's urban-form offset.")
-    records, coolest, hottest = polygon_records(bundle.grid, selected["temperature"])
+    surface = heat_surface(bundle.grid, selected["temperature"])
     deck = pdk.Deck(
         layers=[
             pdk.Layer(
-                "PolygonLayer",
-                records,
+                "BitmapLayer",
+                image=surface.image_uri,
+                bounds=surface.bounds,
+                opacity=0.9,
+            ),
+            pdk.Layer(
+                "ScatterplotLayer",
+                surface.points,
+                get_position="position",
+                get_radius=90,
+                radius_min_pixels=3,
+                radius_max_pixels=6,
+                get_fill_color=[255, 255, 255, 40],
+                get_line_color=[255, 255, 255, 200],
                 stroked=True,
                 filled=True,
-                extruded=False,
-                get_polygon="polygon",
-                get_fill_color="fill_color",
-                get_line_color=[55, 65, 81],
                 line_width_min_pixels=1,
                 pickable=True,
                 auto_highlight=True,
-            )
+            ),
         ],
         initial_view_state=pdk.ViewState(
             latitude=float(meta["latitude"]),
@@ -349,9 +359,16 @@ def render_map(bundle, forecast_result, forecast_error) -> None:
             "style": {"backgroundColor": "#111827", "color": "white", "fontSize": "13px"},
         },
     )
-    st.pydeck_chart(deck, width="stretch", height=640)
-    st.caption(f"Colors run from blue at {coolest:.1f} °C to red at {hottest:.1f} °C.")
-    warmest = max(records, key=lambda record: record["temperature_value"])
+    map_column, legend_column = st.columns([0.94, 0.06], gap="small")
+    with map_column:
+        st.pydeck_chart(deck, width="stretch", height=640)
+    with legend_column:
+        st.markdown(_temperature_legend(surface.coolest, surface.hottest), unsafe_allow_html=True)
+    st.caption(
+        f"Jet ramp from {surface.coolest:.1f} °C (blue) to {surface.hottest:.1f} °C (red). "
+        "The hard edge is the bounding box. Bright spots are the hottest cell centers."
+    )
+    warmest = max(surface.points, key=lambda record: record["temperature_value"])
     st.caption(f"Warmest cell on this day: {warmest['cell_id']} at {warmest['temperature']}.")
     if forecast_error:
         st.caption(f"Forecast days are hidden because the model did not run. {forecast_error}")
@@ -469,6 +486,23 @@ def _exog_caption(source: str) -> str:
             "in the loaded history."
         )
     return drivers + " Temperature is the model's 7-day forecast."
+
+
+def _temperature_legend(coolest: float, hottest: float) -> str:
+    midpoint = (coolest + hottest) / 2.0
+    return f"""
+    <div style="display:flex; gap:6px; height:620px; margin-top:8px;">
+      <div style="width:16px; border:1px solid #94a3b8; background: linear-gradient(to top,
+        rgb(0,0,128) 0%, rgb(0,255,255) 35%, rgb(0,255,0) 50%,
+        rgb(255,255,0) 65%, rgb(255,0,0) 85%, rgb(128,0,0) 100%);"></div>
+      <div style="display:flex; flex-direction:column; justify-content:space-between;
+        font-size:12px; line-height:1.1; color:#334155;">
+        <span>{hottest:.0f}</span>
+        <span>{midpoint:.0f}</span>
+        <span>{coolest:.0f}</span>
+      </div>
+    </div>
+    """
 
 
 def _carto_style():
