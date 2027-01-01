@@ -21,6 +21,7 @@ from uhp.charts import (
     monthly_figure,
     temperature_series_figure,
 )
+from uhp.config import SAMPLE_LAT, SAMPLE_LON
 from uhp.geocode import search_places
 from uhp.hotspots import cell_summary
 from uhp.interventions import recommendations_for_hot_cells, summarize_recommendations
@@ -100,9 +101,9 @@ def render_sidebar():
             location = places[labels.index(choice)]
     else:
         st.sidebar.caption("These coordinates are sent only when you click Fetch.")
-        latitude = st.sidebar.number_input("Latitude", min_value=-90.0, max_value=90.0, value=40.4168, format="%.4f")
+        latitude = st.sidebar.number_input("Latitude", min_value=-90.0, max_value=90.0, value=SAMPLE_LAT, format="%.4f")
         longitude = st.sidebar.number_input(
-            "Longitude", min_value=-180.0, max_value=180.0, value=-3.7038, format="%.4f"
+            "Longitude", min_value=-180.0, max_value=180.0, value=SAMPLE_LON, format="%.4f"
         )
         location = {
             "name": "Custom location",
@@ -446,7 +447,7 @@ def _day_options(weather, forecast_result):
 def _dataset_caption(meta: dict) -> str:
     if meta.get("source") == "sample":
         return (
-            "Showing the bundled example (a grid over central Madrid), not a city you selected. "
+            "Showing the bundled example (a grid over central Doha), not a city you selected. "
             "Search a city and fetch Open-Meteo to replace it."
         )
     return (
